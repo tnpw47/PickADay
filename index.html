@@ -5,31 +5,32 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>PickADay</title>
 <style>
-:root{--bg:#FFF1B5;--card:#FFFBE6;--ink:#43302E;--blue:#C1DBE8;--m:#43302E99;--line:#43302E1f}
+:root{--bt:#FFF1B5;--bg:#ffffff;--card:#ffffff;--ink:#43302E;--blue:#C1DBE8;--m:#43302E99;--line:#43302E1f}
 *{box-sizing:border-box}
 body{margin:0;font-family:-apple-system,"Sarabun","Noto Sans Thai",sans-serif;background:var(--bg);color:var(--ink)}
 .wrap{max-width:560px;margin:0 auto;padding:20px 16px 60px}
 h1{font-size:26px;margin:8px 0 2px;letter-spacing:-.3px}h2{font-size:17px;margin:18px 0 8px}
-.card{background:var(--card);border-radius:22px;padding:18px;margin:14px 0;box-shadow:0 2px 0 var(--line)}
+.card{background:var(--card);border-radius:22px;padding:18px;margin:14px 0;border:1.5px solid var(--line)}
 label{display:block;font-size:13px;color:var(--m);margin:12px 0 5px;font-weight:600}
 input[type=text],select,textarea{width:100%;padding:11px 13px;border:1.5px solid var(--line);border-radius:14px;font-size:16px;font-family:inherit;background:#fff;color:var(--ink)}
 input:focus,select:focus,textarea:focus{outline:0;border-color:var(--ink)}
 textarea{resize:vertical;min-height:60px}
 button{font-family:inherit;font-size:15px;border:0;border-radius:14px;padding:10px 14px;cursor:pointer;background:var(--blue);color:var(--ink);font-weight:600}
-button.pri{background:var(--ink);color:var(--bg);width:100%;padding:14px;margin-top:14px;font-size:16px}
+button.pri{background:var(--ink);color:var(--bt);width:100%;padding:14px;margin-top:14px;font-size:16px}
 button.sm{padding:6px 11px;font-size:13px;border-radius:10px}
 .row{display:flex;gap:8px;flex-wrap:wrap}
 .chip{padding:8px 14px;border-radius:99px;background:#fff;border:1.5px solid var(--line);font-size:14px;cursor:pointer;user-select:none}
-.chip.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chip.on{background:var(--ink);color:var(--bt);border-color:var(--ink)}
 .month{margin:16px 0 6px;font-weight:700}
 .grid{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}
 .dh{text-align:center;font-size:12px;color:var(--m);padding:2px 0}
-.d{aspect-ratio:1;display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:12px;font-size:15px;background:#fff;border:1.5px solid transparent;cursor:pointer;user-select:none;line-height:1.1}
+.d{aspect-ratio:1;display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:12px;font-size:15px;background:#FFF6CF;border:1.5px solid transparent;cursor:pointer;user-select:none;line-height:1.1}
+.d:active,.chip:active{background:var(--bt)}
 .d small{font-size:10px;margin-top:2px;opacity:.8}
 .d.off{background:transparent;color:#43302e40;cursor:default}
-.d.sel.free{background:var(--blue);border-color:var(--ink);font-weight:700}
-.d.sel.busy{background:var(--ink);color:var(--bg)}
-.d.ex{background:#43302e33;text-decoration:line-through}
+.d.sel.free{background:var(--bt);border-color:var(--ink);font-weight:700}
+.d.sel.busy{background:var(--ink);color:var(--bt)}
+.d.ex{background:#dcdcdc;color:#8a8a8a;text-decoration:line-through}
 .d.fin{outline:3px solid var(--ink);outline-offset:1px}
 .hint{font-size:13px;color:var(--m)}
 .warn{background:var(--blue);border-radius:14px;padding:11px 13px;font-size:13px;margin:10px 0}
@@ -39,7 +40,7 @@ button.sm{padding:6px 11px;font-size:13px;border-radius:10px}
 .tag{display:inline-block;background:var(--blue);border-radius:8px;padding:2px 8px;font-size:12px;margin-left:6px;font-weight:600}
 .share{display:flex;gap:6px}.share input{flex:1;font-size:13px}
 .info{display:grid;gap:6px;font-size:15px}
-.final{background:var(--ink);color:var(--bg);border-radius:22px;padding:18px;margin:14px 0}
+.final{background:var(--ink);color:var(--bt);border-radius:22px;padding:18px;margin:14px 0}
 .final a{color:var(--blue)}
 .final button{background:var(--blue);margin-top:8px}
 .legend{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--m);margin-top:10px}
@@ -103,7 +104,7 @@ function viewCreate(){
   const st={days:[0,1,2,3,4,5,6],ex:new Set(),time:"all",start:`${now.getFullYear()}-${pad(now.getMonth()+1)}`,n:1};
   const monthOpts=Array.from({length:12},(_,i)=>{const t=now.getFullYear()*12+now.getMonth()+i,y=Math.floor(t/12),m=t%12;return `<option value="${y}-${pad(m+1)}">${MONTHS[m]} ${y+543}</option>`}).join("");
   app.innerHTML=`
-  <h1>📅 PickADay</h1><div class="hint">สร้างลิงก์ให้เพื่อนเข้ามาติ๊กวันว่าง</div>
+  <h1>📅 PickADay</h1><div class="hint">นัดเพื่อนง่ายๆ แค่ติ๊กวันที่ว่าง</div>
   ${DB_URL?"":`<div class="warn">⚠️ โหมดทดลอง: ข้อมูลเก็บในเครื่องนี้เท่านั้น เพื่อนยังไม่เห็น (รอเชื่อม Firebase)</div>`}
   <div class="card">
     <label>ชื่อ Event</label><input type="text" id="name" placeholder="เช่น กินข้าวแก๊งเพื่อน">
@@ -118,10 +119,10 @@ function viewCreate(){
     <label>วันที่ไม่เอา (แตะเพื่อตัดออก)</label><div id="cal"></div>
   </div>
   <div class="card"><h2 style="margin-top:0">รายละเอียดเพิ่มเติม <span class="hint">(ไม่ใส่ก็ได้)</span></h2>
-    <label style="margin-top:0">📍 สถานที่ / ย่าน</label><input type="text" id="place" placeholder="เช่น ทองหล่อ หรือยังไม่ได้เลือก">
+    <label style="margin-top:0">📍 สถานที่ / ย่าน</label><input type="text" id="place" placeholder="เช่น ห้วยขวาง หรือยังไม่ได้เลือก">
     <label>🎯 ทำอะไรกัน</label><input type="text" id="act" placeholder="เช่น กินหมูกระทะ ดูหนัง">
     <label>💸 งบประมาณต่อคน</label><input type="text" id="budget" placeholder="เช่น ไม่เกิน 500">
-    <label>📝 หมายเหตุ</label><textarea id="note" placeholder="เช่น ใครขับรถได้บ้าง"></textarea>
+    <label>📝 หมายเหตุ</label><textarea id="note" placeholder="เช่น มีที่จอดรถไหม"></textarea>
   </div>
   <button class="pri" id="go">สร้างลิงก์</button>`;
   const redraw=()=>{
@@ -197,7 +198,7 @@ async function viewEvent(id){
     $("#mycal").innerHTML=calHTML(months,(k,d,w)=>{
       if(!valid(k,w))return `<div class="d off">${d}</div>`;
       return `<div class="d ${me.sel.has(k)?"sel "+me.mode:""}" data-k="${k}">${d}</div>`});
-    $("#mh").textContent=me.mode=="free"?"แตะวันที่ว่างได้เลย (สีฟ้า = ว่าง)":"แตะวันที่ไม่ว่าง (สีน้ำตาลเข้ม = ไม่ว่าง ที่เหลือถือว่าว่าง)";
+    $("#mh").textContent=me.mode=="free"?"แตะวันที่ว่างได้เลย (สีเหลือง = ว่าง)":"แตะวันที่ไม่ว่าง (สีน้ำตาลเข้ม = ไม่ว่าง ที่เหลือถือว่าว่าง)";
   };
   const people=()=>Object.values(resp||{}).filter(r=>r&&r.name);
   const availOf=r=>{const s=new Set(r.sel||[]);return new Set(r.mode=="busy"?allDates.filter(k=>!s.has(k)):[...s].filter(k=>allDates.includes(k)))};
@@ -236,7 +237,7 @@ async function viewEvent(id){
     const vs=Object.values(votes);
     $("#plist").innerHTML=ids.length?ids.map(i=>({i,v:vs.filter(x=>(x.ids||[]).includes(i))})).sort((a,b)=>b.v.length-a.v.length).map(({i,v})=>{
       const mine=(votes[me.pid]?.ids||[]).includes(i);
-      return `<div class="best" style="display:flex;gap:10px;align-items:center"><div style="flex:1"><b>${esc(places[i].name)}</b><div class="names">${v.length?v.map(x=>esc(x.name)).join(", "):"ยังไม่มีคนโหวต"}${places[i].by?` • เสนอโดย ${esc(places[i].by)}`:""}</div></div><button class="sm ${mine?"":""}" data-v="${i}" style="${mine?"background:var(--ink);color:var(--bg)":""}">${mine?"✓ ":""}${v.length} โหวต</button></div>`}).join(""):`<div class="hint">ยังไม่มีสถานที่ที่เสนอ</div>`;
+      return `<div class="best" style="display:flex;gap:10px;align-items:center"><div style="flex:1"><b>${esc(places[i].name)}</b><div class="names">${v.length?v.map(x=>esc(x.name)).join(", "):"ยังไม่มีคนโหวต"}${places[i].by?` • เสนอโดย ${esc(places[i].by)}`:""}</div></div><button class="sm ${mine?"":""}" data-v="${i}" style="${mine?"background:var(--ink);color:var(--bt)":""}">${mine?"✓ ":""}${v.length} โหวต</button></div>`}).join(""):`<div class="hint">ยังไม่มีสถานที่ที่เสนอ</div>`;
   };
   const drawComments=()=>{
     const cs=Object.values(comments).sort((a,b)=>a.t-b.t);
