@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PickADay</title>
+<style>
+:root{--p:#e0457b;--pl:#fde8ef;--g:#2e9e6b;--r:#d9534f;--t:#2b2b33;--m:#8a8a96;--b:#ececf1}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"Sarabun","Noto Sans Thai",sans-serif;background:#faf7f9;color:var(--t)}
+.wrap{max-width:560px;margin:0 auto;padding:16px}
+h1{font-size:22px;margin:8px 0 4px}h2{font-size:16px;margin:18px 0 8px}
+.card{background:#fff;border-radius:16px;padding:16px;margin:12px 0;box-shadow:0 1px 4px #0001}
+label{display:block;font-size:13px;color:var(--m);margin:10px 0 4px}
+input[type=text],select{width:100%;padding:10px 12px;border:1px solid var(--b);border-radius:10px;font-size:16px;font-family:inherit}
+button{font-family:inherit;font-size:15px;border:0;border-radius:10px;padding:10px 14px;cursor:pointer;background:var(--b);color:var(--t)}
+button.pri{background:var(--p);color:#fff;font-weight:600;width:100%;padding:13px;margin-top:12px}
+button.on{background:var(--p);color:#fff}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.chip{padding:7px 12px;border-radius:99px;background:var(--b);font-size:14px;cursor:pointer;user-select:none}
+.chip.on{background:var(--p);color:#fff}
+.month{margin:14px 0 4px;font-weight:600}
+.grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.dh{text-align:center;font-size:12px;color:var(--m);padding:2px 0}
+.d{aspect-ratio:1;display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:10px;font-size:15px;background:#f4f4f8;cursor:pointer;user-select:none;position:relative;line-height:1.1}
+.d small{font-size:10px;margin-top:1px}
+.d.off{background:transparent;color:#ccc;cursor:default}
+.d.sel.free{background:var(--g);color:#fff}
+.d.sel.busy{background:var(--r);color:#fff}
+.d.ex{background:#999;color:#fff;text-decoration:line-through}
+.hint{font-size:13px;color:var(--m)}
+.warn{background:#fff6e0;border-radius:10px;padding:10px;font-size:13px;margin:10px 0}
+.best{padding:10px 0;border-bottom:1px solid var(--b)}
+.best:last-child{border:0}
+.names{font-size:13px;color:var(--m);margin-top:2px}
+.tag{display:inline-block;background:var(--pl);color:var(--p);border-radius:6px;padding:1px 7px;font-size:12px;margin-left:6px}
+.share{display:flex;gap:6px}.share input{flex:1;font-size:13px}
+.hidden{display:none}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+<script>
+// ====== ตั้งค่า ======
+// ใส่ลิงก์ Firebase Realtime Database ตรงนี้ เช่น "https://ชื่อโปรเจกต์-default-rtdb.asia-southeast1.firebasedatabase.app"
+// ถ้าเว้นว่าง = โหมดทดลอง (เก็บในเครื่องนี้เท่านั้น เพื่อนไม่เห็น)
+const DB_URL = "https://pickaday-5dae0-default-rtdb.asia-southeast1.firebasedatabase.app";
+// =====================
+
+const DAYS=["อา","จ","อ","พ","พฤ","ศ","ส"];
+const MONTHS=["มกราคม","กุมภาพันธ์","มีนาคม","เมษายน","พฤษภาคม","มิถุนายน","กรกฎาคม","สิงหาคม","กันยายน","ตุลาคม","พฤศจิกายน","ธันวาคม"];
+const TIMES={all:"ทั้งวัน",eve:"ตอนเย็นหลังเลิกงาน",noon:"ช่วงกลางวัน"};
+const $=s=>document.querySelector(s), app=$("#app");
+const pad=n=>String(n).padStart(2,"0");
+const key=(y,m,d)=>`${y}-${pad(m+1)}-${pad(d)}`;
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+// ---- storage ----
+const db={
+  async get(p){
+    if(!DB_URL){
+      const v=localStorage.getItem("demo:"+p);if(v)return JSON.parse(v);
+      const pre="demo:"+p+"/",o={};
+      Object.keys(localStorage).filter(k=>k.startsWith(pre)).forEach(k=>o[k.slice(pre.length)]=JSON.parse(localStorage.getItem(k)));
+      return Object.keys(o).length?o:null;
+    }
+    const r=await fetch(`${DB_URL}/${p}.json`);return r.json();
+  },
+  async set(p,v){
+    if(!DB_URL){localStorage.setItem("demo:"+p,JSON.stringify(v));return}
+    await fetch(`${DB_URL}/${p}.json`,{method:"PUT",body:JSON.stringify(v)});
+  }
+};
+const rid=()=>Math.random().toString(36).slice(2,8);
+
+// ---- calendar builder ----
+function monthList(cfg){const [y,m]=cfg.start.split("-").map(Number);return Array.from({length:cfg.n},(_,i)=>{const t=y*12+(m-1)+i;return [Math.floor(t/12),t%12]})}
+function calHTML(months,cellFn){
+  return months.map(([y,m])=>{
+    const first=new Date(y,m,1).getDay(),len=new Date(y,m+1,0).getDate();
+    let h=`<div class="month">${MONTHS[m]} ${y+543}</div><div class="grid">`+DAYS.map(d=>`<div class="dh">${d}</div>`).join("");
+    for(let i=0;i<first;i++)h+=`<div></div>`;
+    for(let d=1;d<=len;d++)h+=cellFn(key(y,m,d),d,(first+d-1)%7);
+    return h+"</div>";
+  }).join("");
+}
+
+// ---- router ----
+const eid=new URLSearchParams(location.search).get("e");
+eid?viewEvent(eid):viewCreate();
+
+// ================= สร้าง Event =================
+function viewCreate(){
+  const now=new Date();
+  const st={days:[0,1,2,3,4,5,6],ex:new Set(),time:"all",start:`${now.getFullYear()}-${pad(now.getMonth()+1)}`,n:1};
+  const monthOpts=Array.from({length:12},(_,i)=>{const t=now.getFullYear()*12+now.getMonth()+i,y=Math.floor(t/12),m=t%12;return `<option value="${y}-${pad(m+1)}">${MONTHS[m]} ${y+543}</option>`}).join("");
+  app.innerHTML=`
+  <h1>📅 PickADay</h1><div class="hint">สร้างลิงก์ให้เพื่อนเข้ามาติ๊กวันว่าง</div>
+  ${DB_URL?"":`<div class="warn">⚠️ โหมดทดลอง: ข้อมูลเก็บในเครื่องนี้เท่านั้น เพื่อนยังไม่เห็น (รอเชื่อม Firebase)</div>`}
+  <div class="card">
+    <label>ชื่อ Event</label><input type="text" id="name" placeholder="เช่น กินข้าวแก๊งเพื่อน">
+    <label>เริ่มจากเดือน</label><select id="start">${monthOpts}</select>
+    <label>กี่เดือน</label><div class="row" id="nrow">${[1,2,3].map(n=>`<span class="chip ${n==1?"on":""}" data-n="${n}">${n} เดือน</span>`).join("")}</div>
+    <label>ช่วงเวลาที่จะนัด</label><div class="row" id="trow">${Object.entries(TIMES).map(([k,v])=>`<span class="chip ${k=="all"?"on":""}" data-t="${k}">${v}</span>`).join("")}</div>
+    <label>วันในสัปดาห์ที่นัดได้</label>
+    <div class="row" style="margin-bottom:8px"><button data-q="we">เสาร์-อาทิตย์</button><button data-q="wd">จันทร์-ศุกร์</button><button data-q="all">ทุกวัน</button></div>
+    <div class="row" id="drow">${DAYS.map((d,i)=>`<span class="chip on" data-d="${i}">${d}</span>`).join("")}</div>
+    <label>วันที่ไม่เอา (แตะเพื่อตัดออก)</label><div id="cal"></div>
+  </div>
+  <button class="pri" id="go">สร้างลิงก์</button>`;
+  const redraw=()=>{
+    $("#cal").innerHTML=calHTML(monthList(st),(k,d,w)=>{
+      const ok=st.days.includes(w);
+      return `<div class="d ${ok?"":"off"} ${st.ex.has(k)?"ex":""}" data-k="${k}">${d}</div>`});
+    document.querySelectorAll("#drow .chip").forEach(c=>c.classList.toggle("on",st.days.includes(+c.dataset.d)));
+  };
+  redraw();
+  $("#start").onchange=e=>{st.start=e.target.value;st.ex.clear();redraw()};
+  $("#nrow").onclick=e=>{const n=e.target.dataset.n;if(!n)return;st.n=+n;document.querySelectorAll("#nrow .chip").forEach(c=>c.classList.toggle("on",c.dataset.n==n));redraw()};
+  $("#trow").onclick=e=>{const t=e.target.dataset.t;if(!t)return;st.time=t;document.querySelectorAll("#trow .chip").forEach(c=>c.classList.toggle("on",c.dataset.t==t))};
+  $("#drow").onclick=e=>{const d=e.target.dataset.d;if(d==null)return;const i=+d;st.days=st.days.includes(i)?st.days.filter(x=>x!=i):[...st.days,i];redraw()};
+  document.querySelectorAll("[data-q]").forEach(b=>b.onclick=()=>{st.days={we:[0,6],wd:[1,2,3,4,5],all:[0,1,2,3,4,5,6]}[b.dataset.q];redraw()});
+  $("#cal").onclick=e=>{const k=e.target.dataset.k;if(!k||e.target.classList.contains("off"))return;st.ex.has(k)?st.ex.delete(k):st.ex.add(k);redraw()};
+  $("#go").onclick=async()=>{
+    const name=$("#name").value.trim();
+    if(!name)return alert("ใส่ชื่อ Event ก่อนนะ");
+    if(!st.days.length)return alert("เลือกวันในสัปดาห์อย่างน้อย 1 วัน");
+    const id=rid();
+    await db.set(`events/${id}/cfg`,{name,start:st.start,n:st.n,days:st.days,ex:[...st.ex],time:st.time});
+    location.href=`${location.pathname}?e=${id}`;
+  };
+}
+
+// ================= หน้า Event =================
+async function viewEvent(id){
+  app.innerHTML=`<div class="hint">กำลังโหลด...</div>`;
+  const cfg=await db.get(`events/${id}/cfg`);
+  if(!cfg){app.innerHTML=`<h1>ไม่เจอ Event นี้</h1><a href="${location.pathname}">สร้างใหม่</a>`;return}
+  const months=monthList(cfg), exs=new Set(cfg.ex||[]);
+  const t0=new Date(),today=key(t0.getFullYear(),t0.getMonth(),t0.getDate());
+  const valid=(k,w)=>(cfg.days||[]).includes(w)&&!exs.has(k)&&k>=today;
+  const allDates=[];
+  months.forEach(([y,m])=>{const len=new Date(y,m+1,0).getDate();for(let d=1;d<=len;d++){const k=key(y,m,d);if(valid(k,new Date(y,m,d).getDay()))allDates.push(k)}});
+  const me={pid:localStorage.getItem("pid:"+id)||rid(),name:localStorage.getItem("name:"+id)||"",mode:"free",sel:new Set()};
+  let resp={},minN=1,shown="";
+  const link=location.href;
+  app.innerHTML=`
+  <h1>${esc(cfg.name)}</h1>
+  <div class="hint">${TIMES[cfg.time]||""} • ${(cfg.days||[]).length==7?"ทุกวัน":(cfg.days||[]).map(i=>DAYS[i]).join(" ")}</div>
+  ${DB_URL?"":`<div class="warn">⚠️ โหมดทดลอง: ข้อมูลเก็บในเครื่องนี้เท่านั้น</div>`}
+  <div class="card"><label style="margin-top:0">ส่งลิงก์นี้ให้เพื่อน</label>
+    <div class="share"><input type="text" readonly value="${esc(link)}" id="lnk"><button id="cp">คัดลอก</button></div></div>
+  <div class="card">
+    <h2 style="margin-top:0">ของฉัน</h2>
+    <label style="margin-top:0">ชื่อ</label><input type="text" id="me" placeholder="ใส่ชื่อ" value="${esc(me.name)}">
+    <label>ติ๊กแบบไหน</label>
+    <div class="row" id="mrow"><span class="chip on" data-m="free">✅ ติ๊กวันที่ว่าง</span><span class="chip" data-m="busy">❌ ติ๊กวันที่ไม่ว่าง</span></div>
+    <div class="hint" id="mh" style="margin-top:6px">แตะวันที่ว่างได้เลย</div>
+    <div id="mycal"></div>
+    <button class="pri" id="save">บันทึก</button>
+  </div>
+  <div class="card">
+    <h2 style="margin-top:0">ผลรวม <span class="hint" id="cnt"></span></h2>
+    <div class="row" id="nm"></div>
+    <label>แสดงเฉพาะวันที่ว่างอย่างน้อย</label>
+    <div class="row" id="minrow"></div>
+    <div id="rescal"></div>
+    <h2>วันที่เหมาะที่สุด</h2><div id="best" class="hint">ยังไม่มีคนตอบ</div>
+  </div>`;
+  $("#cp").onclick=()=>{$("#lnk").select();navigator.clipboard?.writeText(link);$("#cp").textContent="คัดลอกแล้ว"};
+  const drawMine=()=>{
+    $("#mycal").innerHTML=calHTML(months,(k,d,w)=>{
+      if(!valid(k,w))return `<div class="d off">${d}</div>`;
+      return `<div class="d ${me.sel.has(k)?"sel "+me.mode:""}" data-k="${k}">${d}</div>`});
+    $("#mh").textContent=me.mode=="free"?"แตะวันที่ว่างได้เลย (สีเขียว = ว่าง)":"แตะวันที่ไม่ว่าง (สีแดง = ไม่ว่าง ที่เหลือถือว่าว่าง)";
+  };
+  const people=()=>Object.values(resp||{}).filter(r=>r&&r.name);
+  const availOf=r=>{const s=new Set(r.sel||[]);return new Set(r.mode=="busy"?allDates.filter(k=>!s.has(k)):[...s].filter(k=>allDates.includes(k)))};
+  const drawRes=()=>{
+    const ps=people(), N=ps.length;
+    $("#cnt").textContent=N?`(${N} คนตอบแล้ว)`:"";
+    $("#nm").innerHTML=ps.map(p=>`<span class="chip ${p.pid==me.pid?"on":""}" data-p="${p.pid}">${esc(p.name)}</span>`).join("")||`<span class="hint">ยังไม่มีคนตอบ</span>`;
+    $("#minrow").innerHTML=Array.from({length:Math.max(N,1)},(_,i)=>`<span class="chip ${minN==i+1?"on":""}" data-n="${i+1}">${i+1}${i+1==N&&N>1?" (ทุกคน)":""}</span>`).join("");
+    const cnt={},who={};
+    ps.forEach(p=>availOf(p).forEach(k=>{cnt[k]=(cnt[k]||0)+1;(who[k]=who[k]||[]).push(p.name)}));
+    $("#rescal").innerHTML=calHTML(months,(k,d,w)=>{
+      if(!valid(k,w))return `<div class="d off">${d}</div>`;
+      const c=cnt[k]||0;
+      if(c<minN||!N)return `<div class="d" style="opacity:.35" data-k="${k}">${d}${N?`<small>${c}</small>`:""}</div>`;
+      const a=.25+.75*c/N;
+      return `<div class="d" data-k="${k}" style="background:rgba(46,158,107,${a});color:${a>.55?"#fff":"#1b4d36"}">${d}<small>${c}/${N}</small></div>`});
+    const best=Object.keys(cnt).filter(k=>cnt[k]>=minN).sort((a,b)=>cnt[b]-cnt[a]||a.localeCompare(b)).slice(0,8);
+    $("#best").innerHTML=best.length?best.map(k=>{const [y,m,d]=k.split("-").map(Number);const dt=new Date(y,m-1,d);
+      const miss=ps.filter(p=>!who[k].includes(p.name)).map(p=>p.name);
+      return `<div class="best"><b>${["อาทิตย์","จันทร์","อังคาร","พุธ","พฤหัสบดี","ศุกร์","เสาร์"][dt.getDay()]} ${d} ${MONTHS[m-1]}</b><span class="tag">${cnt[k]}/${N} คน</span>
+      <div class="names">ว่าง: ${who[k].map(esc).join(", ")}${miss.length?`<br>ไม่ว่าง: ${miss.map(esc).join(", ")}`:""}</div></div>`}).join(""):"ยังไม่มีวันที่ตรงกัน";
+  };
+  const load=async()=>{resp=await db.get(`events/${id}/resp`)||{};drawRes()};
+  drawMine();await load();
+  // โหลดของเดิมถ้าเคยตอบ
+  const mine=resp[me.pid];if(mine){me.mode=mine.mode;me.sel=new Set(mine.sel||[]);document.querySelectorAll("#mrow .chip").forEach(c=>c.classList.toggle("on",c.dataset.m==me.mode));drawMine()}
+  setInterval(()=>{if(!document.hidden)load()},5000);
+  $("#mrow").onclick=e=>{const m=e.target.dataset.m;if(!m||m==me.mode)return;
+    if(me.sel.size&&!confirm("เปลี่ยนแบบติ๊กจะล้างที่ติ๊กไว้ ตกลงไหม?"))return;
+    me.mode=m;me.sel.clear();document.querySelectorAll("#mrow .chip").forEach(c=>c.classList.toggle("on",c.dataset.m==m));drawMine()};
+  $("#mycal").onclick=e=>{const k=e.target.dataset.k;if(!k)return;me.sel.has(k)?me.sel.delete(k):me.sel.add(k);drawMine()};
+  $("#minrow").onclick=e=>{const n=e.target.dataset.n;if(!n)return;minN=+n;drawRes()};
+  $("#nm").onclick=e=>{const p=resp[e.target.dataset.p];if(!p)return;
+    me.pid=p.pid;me.mode=p.mode;me.sel=new Set(p.sel||[]);$("#me").value=p.name;
+    localStorage.setItem("pid:"+id,me.pid);document.querySelectorAll("#mrow .chip").forEach(c=>c.classList.toggle("on",c.dataset.m==me.mode));drawMine();drawRes();scrollTo({top:0,behavior:"smooth"})};
+  $("#save").onclick=async()=>{
+    const name=$("#me").value.trim();if(!name)return alert("ใส่ชื่อก่อนนะ");
+    me.name=name;localStorage.setItem("name:"+id,name);localStorage.setItem("pid:"+id,me.pid);
+    await db.set(`events/${id}/resp/${me.pid}`,{pid:me.pid,name,mode:me.mode,sel:[...me.sel],t:Date.now()});
+    await load();$("#save").textContent="บันทึกแล้ว ✓";setTimeout(()=>$("#save").textContent="บันทึก",1500);
+  };
+}
+</script>
+</body>
+</html>
