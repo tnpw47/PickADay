@@ -51,6 +51,7 @@ button.sm{padding:6px 11px;font-size:13px;border-radius:10px}
 </head>
 <body>
 <div class="wrap" id="app"></div>
+<div class="hint" style="text-align:center;font-size:12px;padding-bottom:30px">made with 🩷 by Ruby</div>
 <script>
 // ====== ตั้งค่า ======
 // ใส่ลิงก์ Firebase Realtime Database ตรงนี้ เช่น "https://ชื่อโปรเจกต์-default-rtdb.asia-southeast1.firebasedatabase.app"
@@ -113,10 +114,10 @@ function viewCreate(editId,cfg0){
   ${editId?`<div class="warn">✏️ กำลังแก้ไข Event เดิม ลิงก์เดิมและคำตอบของเพื่อนยังอยู่ <a href="?e=${editId}">← ยกเลิก กลับไปหน้า Event</a></div>`:""}
   ${DB_URL?"":`<div class="warn">⚠️ โหมดทดลอง: ข้อมูลเก็บในเครื่องนี้เท่านั้น เพื่อนยังไม่เห็น (รอเชื่อม Firebase)</div>`}
   <div class="card">
-    <label>ชื่อ Event</label><input type="text" id="name" placeholder="เช่น กินข้าวแก๊งเพื่อน">
+    <label>ชื่อ Event</label><input type="text" autocomplete="off" autocorrect="off" spellcheck="false" id="name" placeholder="เช่น กินข้าวแก๊งเพื่อน">
     <label>เริ่มดูตั้งแต่เดือนไหน</label><select id="start">${monthOpts}</select>
     <label>จะนัดเจอกันภายในกี่เดือน</label><div class="row" id="nrow">${[1,2,3].map(n=>`<span class="chip ${n==1?"on":""}" data-n="${n}">${n==1?"เดือนเดียว":"ภายใน "+n+" เดือน"}</span>`).join("")}</div>
-    <div class="row" style="align-items:center;margin-top:8px"><span class="hint">หรือกรอกเลขเอง</span><input type="number" id="ncustom" min="1" max="12" placeholder="เช่น 6" style="width:80px;padding:8px 10px;border:1.5px solid var(--line);border-radius:12px;font-size:16px;font-family:inherit"><span class="hint">เดือน (สูงสุด 12)</span></div>
+    <div class="row" style="align-items:center;margin-top:8px"><span class="hint">หรือกรอกเลขเอง</span><input type="number" autocomplete="off" id="ncustom" min="1" max="12" placeholder="เช่น 6" style="width:80px;padding:8px 10px;border:1.5px solid var(--line);border-radius:12px;font-size:16px;font-family:inherit"><span class="hint">เดือน (สูงสุด 12)</span></div>
     <div class="hint" style="margin-top:6px">ปฏิทินจะโชว์ต่อกันตามจำนวนเดือนที่เลือก นับจากเดือนที่เริ่มดู</div>
     <label>ช่วงเวลาที่จะนัด</label><div class="row" id="trow">${Object.entries(TIMES).map(([k,v])=>`<span class="chip ${k=="all"?"on":""}" data-t="${k}">${v}</span>`).join("")}</div>
     <label>วันในสัปดาห์ที่นัดได้</label>
@@ -125,10 +126,10 @@ function viewCreate(editId,cfg0){
     <label>วันที่ไม่เอา (แตะเพื่อตัดออก)</label><div id="cal"></div>
   </div>
   <div class="card"><h2 style="margin-top:0">รายละเอียดเพิ่มเติม <span class="hint">(ไม่ใส่ก็ได้)</span></h2>
-    <label style="margin-top:0">📍 สถานที่ / ย่าน</label><input type="text" id="place" placeholder="เช่น ห้วยขวาง หรือยังไม่ได้เลือก">
-    <label>🎯 ทำอะไรกัน</label><input type="text" id="act" placeholder="เช่น กินหมูกระทะ ดูหนัง">
-    <label>💸 งบประมาณต่อคน</label><input type="text" id="budget" placeholder="เช่น ไม่เกิน 500">
-    <label>📝 หมายเหตุ</label><textarea id="note" placeholder="เช่น มีที่จอดรถไหม"></textarea>
+    <label style="margin-top:0">📍 สถานที่ / ย่าน</label><input type="text" autocomplete="off" autocorrect="off" spellcheck="false" id="place" placeholder="เช่น ห้วยขวาง หรือยังไม่ได้เลือก">
+    <label>🎯 ทำอะไรกัน</label><input type="text" autocomplete="off" autocorrect="off" spellcheck="false" id="act" placeholder="เช่น กินหมูกระทะ ดูหนัง">
+    <label>💸 งบประมาณต่อคน</label><input type="text" autocomplete="off" autocorrect="off" spellcheck="false" id="budget" placeholder="เช่น ไม่เกิน 500">
+    <label>📝 หมายเหตุ</label><textarea autocomplete="off" id="note" placeholder="เช่น มีที่จอดรถไหม"></textarea>
   </div>
   <button class="pri" id="go">${editId?"บันทึกการแก้ไข":"สร้างลิงก์"}</button>`;
   const redraw=()=>{
@@ -188,8 +189,8 @@ async function viewEvent(id){
   <div id="finalbox"></div>
   ${(cfg.place||cfg.act||cfg.budget||cfg.note)?`<div class="card info">${cfg.place?`<div>📍 ${esc(cfg.place)}</div>`:""}${cfg.act?`<div>🎯 ${esc(cfg.act)}</div>`:""}${cfg.budget?`<div>💸 ${esc(cfg.budget)}</div>`:""}${cfg.note?`<div>📝 ${esc(cfg.note)}</div>`:""}</div>`:""}
   <div class="card"><label style="margin-top:0">ส่งลิงก์นี้ให้เพื่อน</label>
-    <div class="share"><input type="text" readonly value="${esc(link)}" id="lnk"><button id="cp">คัดลอก</button></div></div>
-  <div class="card"><h2 style="margin-top:0">👤 ชื่อของคุณ</h2><input type="text" id="me" placeholder="ใส่ชื่อ (ใช้ตอนติ๊กวัน โหวต และคอมเมนต์)" value="${esc(me.name)}"></div>
+    <div class="share"><input type="text" autocomplete="off" autocorrect="off" spellcheck="false" readonly value="${esc(link)}" id="lnk"><button id="cp">คัดลอก</button></div></div>
+  <div class="card"><h2 style="margin-top:0">👤 ชื่อของคุณ</h2><input type="text" autocomplete="off" autocorrect="off" spellcheck="false" id="me" placeholder="ใส่ชื่อ (ใช้ตอนติ๊กวัน โหวต และคอมเมนต์)" value="${esc(me.name)}"></div>
   <div class="card">
     <h2 style="margin-top:0">📅 วันที่ว่างของฉัน</h2>
     <label style="margin-top:0">ติ๊กแบบไหน</label>
@@ -208,9 +209,9 @@ async function viewEvent(id){
   </div>
   <div class="card"><h2 style="margin-top:0">📍 โหวตสถานที่</h2><div class="hint" style="margin-bottom:8px">ยังไม่ได้เลือกที่? เสนอที่ได้เลย แล้วกดโหวตที่ชอบ (โหวตได้หลายที่)</div>
     <div id="plist"></div>
-    <div class="share" style="margin-top:10px"><input type="text" id="pnew" placeholder="เสนอสถานที่ เช่น ร้านหมูกระทะ..."><button id="padd">เพิ่ม</button></div></div>
+    <div class="share" style="margin-top:10px"><input type="text" autocomplete="off" autocorrect="off" spellcheck="false" id="pnew" placeholder="เสนอสถานที่ เช่น ร้านหมูกระทะ..."><button id="padd">เพิ่ม</button></div></div>
   <div class="card"><h2 style="margin-top:0">💬 คุยกัน</h2><div id="clist"></div>
-    <div class="share" style="margin-top:10px"><input type="text" id="cnew" placeholder="พิมพ์ข้อความ..."><button id="csend">ส่ง</button></div></div>`;
+    <div class="share" style="margin-top:10px"><input type="text" autocomplete="off" autocorrect="off" spellcheck="false" id="cnew" placeholder="พิมพ์ข้อความ..."><button id="csend">ส่ง</button></div></div>`;
   $("#cp").onclick=()=>{$("#lnk").select();navigator.clipboard?.writeText(link);$("#cp").textContent="คัดลอกแล้ว"};
   const drawMine=()=>{
     $("#mycal").innerHTML=calHTML(months,(k,d,w)=>{
