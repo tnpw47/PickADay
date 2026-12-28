@@ -29,6 +29,7 @@ button.sm{padding:6px 11px;font-size:13px;border-radius:10px}
 .d:not(.off):active,.chip:active,button:active{background:var(--ink);color:#fff}
 .d small{font-size:10px;margin-top:2px;opacity:.8}
 .d.off{background:transparent;color:#43302e40;cursor:default}
+.free-mode .d:not(.off):not(.sel){background:#e6e6e6}
 .d.sel.free{background:var(--blue);border-color:var(--ink);font-weight:700}
 .d.sel.busy{background:#dcdcdc;color:#8a8a8a;text-decoration:line-through;border-color:transparent}
 .d.ex{background:#dcdcdc;color:#8a8a8a;text-decoration:line-through}
@@ -97,15 +98,19 @@ function calHTML(months,cellFn){
 
 // ---- router ----
 const eid=new URLSearchParams(location.search).get("e");
-eid?viewEvent(eid):viewCreate();
+const edId=new URLSearchParams(location.search).get("edit");
+if(eid)viewEvent(eid);
+else if(edId)db.get(`events/${edId}/cfg`).then(c=>c?viewCreate(edId,c):viewCreate());
+else viewCreate();
 
 // ================= สร้าง Event =================
-function viewCreate(){
+function viewCreate(editId,cfg0){
   const now=new Date();
   const st={days:[0,1,2,3,4,5,6],ex:new Set(),time:"all",start:`${now.getFullYear()}-${pad(now.getMonth()+1)}`,n:1};
   const monthOpts=Array.from({length:12},(_,i)=>{const t=now.getFullYear()*12+now.getMonth()+i,y=Math.floor(t/12),m=t%12;return `<option value="${y}-${pad(m+1)}">${MONTHS[m]} ${y+543}</option>`}).join("");
   app.innerHTML=`
   <h1>📅 PickADay</h1><div class="hint">นัดเพื่อนง่ายๆ แค่ติ๊กวันที่ว่าง</div>
+  ${editId?`<div class="warn">✏️ กำลังแก้ไข Event เดิม ลิงก์เดิมและคำตอบของเพื่อนยังอยู่ <a href="?e=${editId}">← ยกเลิก กลับไปหน้า Event</a></div>`:""}
   ${DB_URL?"":`<div class="warn">⚠️ โหมดทดลอง: ข้อมูลเก็บในเครื่องนี้เท่านั้น เพื่อนยังไม่เห็น (รอเชื่อม Firebase)</div>`}
   <div class="card">
     <label>ชื่อ Event</label><input type="text" id="name" placeholder="เช่น กินข้าวแก๊งเพื่อน">
@@ -125,7 +130,7 @@ function viewCreate(){
     <label>💸 งบประมาณต่อคน</label><input type="text" id="budget" placeholder="เช่น ไม่เกิน 500">
     <label>📝 หมายเหตุ</label><textarea id="note" placeholder="เช่น มีที่จอดรถไหม"></textarea>
   </div>
-  <button class="pri" id="go">สร้างลิงก์</button>`;
+  <button class="pri" id="go">${editId?"บันทึกการแก้ไข":"สร้างลิงก์"}</button>`;
   const redraw=()=>{
     $("#cal").innerHTML=calHTML(monthList(st),(k,d,w)=>{
       const ok=st.days.includes(w);
@@ -133,6 +138,17 @@ function viewCreate(){
     document.querySelectorAll("#drow .chip").forEach(c=>c.classList.toggle("on",st.days.includes(+c.dataset.d)));
   };
   redraw();
+  if(cfg0){
+    $("#name").value=cfg0.name||"";
+    if(![...$("#start").options].some(o=>o.value==cfg0.start))$("#start").insertAdjacentHTML("afterbegin",`<option value="${cfg0.start}">${MONTHS[+cfg0.start.slice(5)-1]} ${+cfg0.start.slice(0,4)+543}</option>`);
+    $("#start").value=cfg0.start;
+    Object.assign(st,{start:cfg0.start,n:cfg0.n,days:cfg0.days||[],ex:new Set(cfg0.ex||[]),time:cfg0.time||"all"});
+    ["place","act","budget","note"].forEach(k=>$("#"+k).value=cfg0[k]||"");
+    document.querySelectorAll("#trow .chip").forEach(c=>c.classList.toggle("on",c.dataset.t==st.time));
+    if(st.n>3)$("#ncustom").value=st.n;
+    document.querySelectorAll("#nrow .chip").forEach(c=>c.classList.toggle("on",c.dataset.n==st.n));
+    redraw();
+  }
   $("#start").onchange=e=>{st.start=e.target.value;st.ex.clear();redraw()};
   const setN=n=>{st.n=n;document.querySelectorAll("#nrow .chip").forEach(c=>c.classList.toggle("on",c.dataset.n==n));redraw()};
   $("#nrow").onclick=e=>{const n=e.target.dataset.n;if(!n)return;$("#ncustom").value="";setN(+n)};
@@ -145,7 +161,7 @@ function viewCreate(){
     const name=$("#name").value.trim();
     if(!name)return alert("ใส่ชื่อ Event ก่อนนะ");
     if(!st.days.length)return alert("เลือกวันในสัปดาห์อย่างน้อย 1 วัน");
-    const id=rid();
+    const id=editId||rid();
     await db.set(`events/${id}/cfg`,{name,start:st.start,n:st.n,days:st.days,ex:[...st.ex],time:st.time,place:$("#place").value.trim(),act:$("#act").value.trim(),budget:$("#budget").value.trim(),note:$("#note").value.trim()});
     location.href=`${location.pathname}?e=${id}`;
   };
@@ -165,6 +181,7 @@ async function viewEvent(id){
   let resp={},minN=1,fin=null;
   const link=location.href;
   app.innerHTML=`
+  <div class="row" style="justify-content:space-between;margin-bottom:6px"><a href="${location.pathname}" style="color:var(--ink);font-size:14px">← สร้าง Event ใหม่</a><a href="?edit=${id}" style="color:var(--ink);font-size:14px">✏️ แก้ไข Event นี้</a></div>
   <h1>${esc(cfg.name)}</h1>
   <div class="hint">${TIMES[cfg.time]||""} • ${(cfg.days||[]).length==7?"ทุกวัน":(cfg.days||[]).map(i=>DAYS[i]).join(" ")}</div>
   ${DB_URL?"":`<div class="warn">⚠️ โหมดทดลอง: ข้อมูลเก็บในเครื่องนี้เท่านั้น</div>`}
@@ -178,7 +195,7 @@ async function viewEvent(id){
     <label style="margin-top:0">ติ๊กแบบไหน</label>
     <div class="row" id="mrow"><span class="chip on" data-m="free">✅ ติ๊กวันที่ว่าง</span><span class="chip" data-m="busy">❌ ติ๊กวันที่ไม่ว่าง</span></div>
     <div class="hint" id="mh" style="margin-top:6px">แตะวันที่ว่างได้เลย</div>
-    <div id="mycal"></div>
+    <div id="mycal" class="free-mode"></div>
     <button class="pri" id="save">บันทึก</button>
   </div>
   <div class="card">
@@ -199,7 +216,8 @@ async function viewEvent(id){
     $("#mycal").innerHTML=calHTML(months,(k,d,w)=>{
       if(!valid(k,w))return `<div class="d off">${d}</div>`;
       return `<div class="d ${me.sel.has(k)?"sel "+me.mode:""}" data-k="${k}">${d}</div>`});
-    $("#mh").textContent=me.mode=="free"?"แตะวันที่ว่างได้เลย (สีฟ้า = ว่าง)":"แตะวันที่ไม่ว่าง (สีเทาขีดฆ่า = ไม่ว่าง ที่เหลือถือว่าว่าง)";
+    $("#mycal").classList.toggle("free-mode",me.mode=="free");
+    $("#mh").textContent=me.mode=="free"?"แตะวันที่ว่างได้เลย (ช่องเทา = ยังไม่เลือก, สีฟ้า = ว่าง)":"แตะวันที่ไม่ว่าง (สีเหลือง = ว่าง, เทาขีดฆ่า = ไม่ว่าง)";
   };
   const people=()=>Object.values(resp||{}).filter(r=>r&&r.name);
   const availOf=r=>{const s=new Set(r.sel||[]);return new Set(r.mode=="busy"?allDates.filter(k=>!s.has(k)):[...s].filter(k=>allDates.includes(k)))};
