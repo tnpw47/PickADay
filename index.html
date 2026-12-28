@@ -47,6 +47,18 @@ button.sm{padding:6px 11px;font-size:13px;border-radius:10px}
 .final button{background:var(--blue);margin-top:8px}
 .legend{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--m);margin-top:10px}
 .legend i{flex:1;height:8px;border-radius:99px;background:linear-gradient(90deg,#43302e26,#43302e)}
+.d.all{background:var(--blue);color:var(--ink);font-weight:700;border:2px solid var(--ink)}
+.d.all small{font-size:9px;opacity:.95}
+.d.part{background:#f1f1f1;color:#b0b0b0;cursor:default}
+.d.part small{opacity:.8}
+.d.fin{outline:3px solid #6aa7c7;outline-offset:2px}
+.legend i{flex:none!important;width:14px!important;height:14px!important;border-radius:5px!important;margin-left:10px}
+.legend i:first-child{margin-left:0}
+.legend i.lg1{background:var(--blue)!important;border:2px solid var(--ink)}.legend i.lg2{background:#f1f1f1!important;border:1px solid #ddd}
+.hit{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--blue);border:2px solid var(--ink);border-radius:16px;padding:12px 14px;margin:8px 0;font-size:16px}
+.hit button{background:var(--ink);color:#fff;white-space:nowrap}
+.nohit{background:#f1f1f1;border-radius:14px;padding:12px;font-size:14px;color:#777;margin-top:12px}
+.bk{margin-top:6px;color:#777}.bk .best{border-bottom:1px dashed #ddd}
 </style>
 </head>
 <body>
@@ -179,7 +191,7 @@ async function viewEvent(id){
   const allDates=[];
   months.forEach(([y,m])=>{const len=new Date(y,m+1,0).getDate();for(let d=1;d<=len;d++){const k=key(y,m,d);if(valid(k,new Date(y,m,d).getDay()))allDates.push(k)}});
   const me={pid:localStorage.getItem("pid:"+id)||rid(),name:localStorage.getItem("name:"+id)||"",mode:"free",sel:new Set()};
-  let resp={},minN=1,fin=null;
+  let resp={},fin=null,showBk=false;
   const link=location.href;
   app.innerHTML=`
   <div class="row" style="justify-content:space-between;margin-bottom:6px"><a href="${location.pathname}" style="color:var(--ink);font-size:14px">← สร้าง Event ใหม่</a><a href="?edit=${id}" style="color:var(--ink);font-size:14px">✏️ แก้ไข Event นี้</a></div>
@@ -202,10 +214,8 @@ async function viewEvent(id){
   <div class="card">
     <h2 style="margin-top:0">ผลรวม <span class="hint" id="cnt"></span></h2>
     <div class="row" id="nm"></div>
-    <label>แสดงเฉพาะวันที่ว่างอย่างน้อย</label>
-    <div class="row" id="minrow"></div>
     <div id="rescal"></div>
-    <h2>วันที่เหมาะที่สุด</h2><div id="best" class="hint">ยังไม่มีคนตอบ</div>
+    <div id="best"></div>
   </div>
   <div class="card"><h2 style="margin-top:0">📍 โหวตสถานที่</h2><div class="hint" style="margin-bottom:8px">ยังไม่ได้เลือกที่? เสนอที่ได้เลย แล้วกดโหวตที่ชอบ (โหวตได้หลายที่)</div>
     <div id="plist"></div>
@@ -226,21 +236,25 @@ async function viewEvent(id){
     const ps=people(), N=ps.length;
     $("#cnt").textContent=N?`(${N} คนตอบแล้ว)`:"";
     $("#nm").innerHTML=ps.map(p=>`<span class="chip ${p.pid==me.pid?"on":""}" data-p="${p.pid}">${esc(p.name)}</span>`).join("")||`<span class="hint">ยังไม่มีคนตอบ</span>`;
-    $("#minrow").innerHTML=Array.from({length:Math.max(N,1)},(_,i)=>`<span class="chip ${minN==i+1?"on":""}" data-n="${i+1}">${i+1}${i+1==N&&N>1?" (ทุกคน)":""}</span>`).join("");
     const cnt={},who={};
     ps.forEach(p=>availOf(p).forEach(k=>{cnt[k]=(cnt[k]||0)+1;(who[k]=who[k]||[]).push(p.name)}));
     $("#rescal").innerHTML=calHTML(months,(k,d,w)=>{
       if(!valid(k,w))return `<div class="d off">${d}</div>`;
-      const c=cnt[k]||0;
-      const fc=fin&&fin.date==k?" fin":"";
-      if(c<minN||!N)return `<div class="d${fc}" style="opacity:.4" data-k="${k}">${d}${N?`<small>${c}</small>`:""}</div>`;
-      const a=.15+.85*c/N;
-      return `<div class="d${fc}" data-k="${k}" style="background:rgba(67,48,46,${a});color:${a>.5?"#fff":"#43302E"}">${d}<small>${c}/${N}</small></div>`})+`<div class="legend">น้อย<i></i>เยอะ</div>`;
-    const best=Object.keys(cnt).filter(k=>cnt[k]>=minN).sort((a,b)=>cnt[b]-cnt[a]||a.localeCompare(b)).slice(0,8);
-    $("#best").innerHTML=best.length?best.map(k=>{const [y,m,d]=k.split("-").map(Number);const dt=new Date(y,m-1,d);
-      const miss=ps.filter(p=>!who[k].includes(p.name)).map(p=>p.name);
-      return `<div class="best"><b>${["อาทิตย์","จันทร์","อังคาร","พุธ","พฤหัสบดี","ศุกร์","เสาร์"][dt.getDay()]} ${d} ${MONTHS[m-1]}</b><span class="tag">${cnt[k]}/${N} คน</span> <button class="sm" data-pin="${k}">📌 ปักวันนี้</button>
-      <div class="names">ว่าง: ${who[k].map(esc).join(", ")}${miss.length?`<br>ไม่ว่าง: ${miss.map(esc).join(", ")}`:""}</div></div>`}).join(""):"ยังไม่มีวันที่ตรงกัน";
+      const c=cnt[k]||0, fc=fin&&fin.date==k?" fin":"";
+      if(N&&c==N)return `<div class="d all${fc}" data-k="${k}">${d}<small>ว่างหมด</small></div>`;
+      return `<div class="d part${fc}" data-k="${k}">${d}${N&&c?`<small>${c}/${N}</small>`:""}</div>`})
+      +`<div class="legend"><i class="lg1"></i>ว่างทุกคน<i class="lg2"></i>ว่างไม่ครบ (สำรอง)</div>`;
+    const DN=["อาทิตย์","จันทร์","อังคาร","พุธ","พฤหัสบดี","ศุกร์","เสาร์"];
+    const nice=k=>{const [y,m,d]=k.split("-").map(Number);return `${DN[new Date(y,m-1,d).getDay()]} ${d} ${MONTHS[m-1]}`};
+    const keys=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a]||a.localeCompare(b));
+    const allK=N?keys.filter(k=>cnt[k]==N):[], partK=keys.filter(k=>cnt[k]<N&&cnt[k]>0).slice(0,6);
+    let h="";
+    if(!N)h=`<div class="hint">ยังไม่มีคนตอบ</div>`;
+    else{
+      h=allK.length?`<h2 style="margin-top:14px">🎉 วันที่ทุกคนว่างตรงกัน</h2>`+allK.map(k=>`<div class="hit"><div><b>${nice(k)}</b><div class="names" style="color:inherit;opacity:.85">ว่างทั้ง ${N} คน</div></div><button data-pin="${k}">📌 ปักวันนี้</button></div>`).join(""):`<div class="nohit">ยังไม่มีวันที่ทุกคนว่างตรงกัน${partK.length?" ลองดูวันสำรองด้านล่าง หรือชวนเพื่อนที่ยังไม่ตอบมาติ๊กก่อน":""}</div>`;
+      if(partK.length)h+=`<button class="sm" data-tog="1" style="margin-top:12px;background:#eee">${showBk?"ซ่อน":"ดู"}วันสำรอง (ว่างไม่ครบ) ${showBk?"▴":"▾"}</button>`+(showBk?`<div class="bk">`+partK.map(k=>{const miss=ps.filter(p=>!who[k].includes(p.name)).map(p=>p.name);return `<div class="best"><b>${nice(k)}</b><span class="tag" style="background:#eee">${cnt[k]}/${N}</span> <button class="sm" data-pin="${k}" style="background:#eee">ปัก</button><div class="names">ไม่ว่าง: ${miss.map(esc).join(", ")}</div></div>`}).join("")+`</div>`:"");
+    }
+    $("#best").innerHTML=h;
   };
   const drawFin=()=>{
     if(!fin){$("#finalbox").innerHTML="";return}
@@ -276,7 +290,7 @@ async function viewEvent(id){
     if(me.sel.size&&!confirm("เปลี่ยนแบบติ๊กจะล้างที่ติ๊กไว้ ตกลงไหม?"))return;
     me.mode=m;me.sel.clear();document.querySelectorAll("#mrow .chip").forEach(c=>c.classList.toggle("on",c.dataset.m==m));drawMine()};
   $("#mycal").onclick=e=>{const k=e.target.dataset.k;if(!k)return;me.sel.has(k)?me.sel.delete(k):me.sel.add(k);drawMine()};
-  $("#best").onclick=async e=>{const k=e.target.dataset.pin;if(!k)return;await db.set(`events/${id}/final`,{date:k});fin={date:k};drawFin();drawRes();scrollTo({top:0,behavior:"smooth"})};
+  $("#best").onclick=async e=>{if(e.target.dataset.tog){showBk=!showBk;drawRes();return}const k=e.target.dataset.pin;if(!k)return;await db.set(`events/${id}/final`,{date:k});fin={date:k};drawFin();drawRes();scrollTo({top:0,behavior:"smooth"})};
   $("#padd").onclick=async()=>{const t=$("#pnew").value.trim();if(!t)return;const n=needName();if(!n)return;
     const pid=rid();await db.set(`events/${id}/places/${pid}`,{name:t,by:n});$("#pnew").value="";await load()};
   $("#plist").onclick=async e=>{const i=e.target.dataset.v;if(!i)return;const n=needName();if(!n)return;
@@ -286,7 +300,6 @@ async function viewEvent(id){
     await db.set(`events/${id}/comments/${rid()}${Date.now()}`,{name:n,text:t,t:Date.now()});$("#cnew").value="";await load()};
   $("#cnew").onkeydown=e=>{if(e.key==="Enter")$("#csend").click()};
   $("#pnew").onkeydown=e=>{if(e.key==="Enter")$("#padd").click()};
-  $("#minrow").onclick=e=>{const n=e.target.dataset.n;if(!n)return;minN=+n;drawRes()};
   $("#nm").onclick=e=>{const p=resp[e.target.dataset.p];if(!p)return;
     me.pid=p.pid;me.mode=p.mode;me.sel=new Set(p.sel||[]);$("#me").value=p.name;
     localStorage.setItem("pid:"+id,me.pid);document.querySelectorAll("#mrow .chip").forEach(c=>c.classList.toggle("on",c.dataset.m==me.mode));drawMine();drawRes();scrollTo({top:0,behavior:"smooth"})};
